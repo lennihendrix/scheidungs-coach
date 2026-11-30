@@ -342,6 +342,13 @@
   .welcome-card .wc-emoji { font-size: 36px; margin-bottom: 8px; }
   .welcome-card h3 { font-size: 16px; font-weight: 700; margin-bottom: 6px; color: var(--brand-dark); }
   .welcome-card p { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+  .wc-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+  .wc-chip {
+    border: 1.5px solid var(--brand); color: var(--brand); background: var(--white);
+    border-radius: 20px; padding: 9px 15px; font-size: 13.5px; font-weight: 600;
+    cursor: pointer; transition: all .18s; line-height: 1.2;
+  }
+  .wc-chip:hover { background: var(--brand); color: white; transform: translateY(-1px); }
 
   @media (max-width: 480px) {
     .header-reset { padding: 6px 8px; font-size: 11px; }
@@ -571,7 +578,15 @@
     <div class="welcome-card">
       <div class="wc-emoji">👋</div>
       <h3 id="welcome-title">Hallo! Ich bin dein Mentor.</h3>
-      <p>Ich bin hier, um dir zuzuhören und zu helfen. Stell mir eine Frage oder wähle einen Vorschlag unten.</p>
+      <p>Schön, dass du da bist. Frag mich alles — rechtlich, finanziell oder einfach, weil's gerade schwer ist. Womit soll ich anfangen?</p>
+      <div class="wc-chips" id="wc-chips">
+        <button class="wc-chip" onclick="askExample('Wie läuft eine Scheidung ab?')">⚖️ Wie läuft eine Scheidung ab?</button>
+        <button class="wc-chip" onclick="askExample('Was steht mir finanziell zu?')">💶 Was steht mir finanziell zu?</button>
+        <button class="wc-chip" onclick="askExample('Was passiert mit dem Haus bei der Scheidung?')">🏠 Was passiert mit dem Haus?</button>
+        <button class="wc-chip" onclick="askExample('Scheidung mit Kindern — was muss ich beachten?')">👶 Scheidung mit Kindern?</button>
+        <button class="wc-chip" onclick="askExample('Trennen oder bleiben — wie entscheide ich das?')">💔 Trennen oder bleiben?</button>
+        <button class="wc-chip" onclick="askExample('Ich will mich scheiden lassen — wo fange ich an?')">🧭 Wo fange ich an?</button>
+      </div>
     </div>
   </div>
   <div class="suggestions-area">
@@ -934,7 +949,7 @@
   let memorySummary = '';
   let isStreaming = false;
   let isEditing = false;
-  let gateMode = false; // true = Onboarding läuft als Gate nach den 3 Gratis-Fragen (Zugang kommt zuletzt)
+  let postSignup = false; // true = Onboarding läuft direkt NACH dem Zugang (Zugang zuerst, Fragen danach)
 
   // ── INIT: try to restore saved state ──
   const restored = await restoreState();
@@ -1242,15 +1257,22 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
   function removeTyping() { document.getElementById('typing-msg')?.remove(); }
 
   const ANON_FREE_MESSAGES = 3; // Anonyme Nutzer: so viele Fragen frei, dann Konto sichern
+  function askExample(q) {
+    const inp = document.getElementById('chat-input');
+    if (!inp || isStreaming) return;
+    inp.value = q;
+    sendMessage();
+  }
   async function sendMessage() {
     const input = document.getElementById('chat-input');
     const text = input.value.trim();
     if (!text || isStreaming) return;
+    const wc = document.getElementById('wc-chips'); if (wc) wc.style.display = 'none';
     // Hard-Gate: Gast hat sein Freikontingent erreicht → Konto sichern, um weiterzuschreiben
     if (window.isAnon) {
       const userMsgsSent = messages.filter(m => m.role === 'user').length;
       if (userMsgsSent >= ANON_FREE_MESSAGES) {
-        startGateOnboarding();
+        openAccountModal(true);
         return;
       }
     }
@@ -1280,7 +1302,7 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
         const ubs = document.querySelectorAll('#chat-messages .message.user');
         if (ubs.length) ubs[ubs.length-1].remove();
         if (d.reason === 'anon') {
-          startGateOnboarding();
+          openAccountModal(true);
         } else if (d.reason === 'trial_expired') {
           showPaywall();
         } else if (d.reason === 'monthly') {
@@ -1356,7 +1378,8 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
   function autoResize(el) { el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,120)+'px'; }
 
   function resetApp() {
-    profile = {}; messages = []; totalMsgCount = 0; memorySummary = ''; currentStep = 1; isEditing = false; gateMode = false;
+    profile = {}; messages = []; totalMsgCount = 0; memorySummary = ''; currentStep = 1; isEditing = false; postSignup = false;
+    const _sk = document.getElementById('ob-skip'); if (_sk) _sk.style.display = 'none';
     const _em = document.getElementById('ob-emoji'); if (_em) _em.textContent = '🤝';
     const _ot = document.getElementById('ob-title'); if (_ot) _ot.textContent = 'Du bist nicht allein.';
     const _os = document.getElementById('ob-sub'); if (_os) _os.textContent = 'Beantworte ein paar kurze Fragen, damit ich dir wirklich helfen kann — persönlich und passend zu deiner Situation.';
@@ -1364,7 +1387,14 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
     document.getElementById('screen-onboarding').classList.add('active');
     document.getElementById('reset-btn').style.display = 'none';
     document.getElementById('profile-btn').style.display = 'none';
-    document.getElementById('chat-messages').innerHTML = `<div class="welcome-card"><div class="wc-emoji">👋</div><h3 id="welcome-title">Hallo! Ich bin dein Mentor.</h3><p>Ich bin hier, um dir zuzuhören und zu helfen.</p></div>`;
+    document.getElementById('chat-messages').innerHTML = `<div class="welcome-card"><div class="wc-emoji">👋</div><h3 id="welcome-title">Hallo! Ich bin dein Mentor.</h3><p>Schön, dass du da bist. Frag mich alles — rechtlich, finanziell oder einfach, weil's gerade schwer ist. Womit soll ich anfangen?</p><div class="wc-chips" id="wc-chips">
+        <button class="wc-chip" onclick="askExample('Wie läuft eine Scheidung ab?')">⚖️ Wie läuft eine Scheidung ab?</button>
+        <button class="wc-chip" onclick="askExample('Was steht mir finanziell zu?')">💶 Was steht mir finanziell zu?</button>
+        <button class="wc-chip" onclick="askExample('Was passiert mit dem Haus bei der Scheidung?')">🏠 Was passiert mit dem Haus?</button>
+        <button class="wc-chip" onclick="askExample('Scheidung mit Kindern — was muss ich beachten?')">👶 Scheidung mit Kindern?</button>
+        <button class="wc-chip" onclick="askExample('Trennen oder bleiben — wie entscheide ich das?')">💔 Trennen oder bleiben?</button>
+        <button class="wc-chip" onclick="askExample('Ich will mich scheiden lassen — wo fange ich an?')">🧭 Wo fange ich an?</button>
+      </div></div>`;
     document.querySelectorAll('.step').forEach(s=>s.classList.remove('active'));
     document.getElementById('step-1').classList.add('active');
     document.querySelectorAll('.option-btn').forEach(b=>b.classList.remove('selected'));
@@ -1386,27 +1416,36 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
     const div = document.createElement('div');
     div.className = 'save-nudge';
     div.id = 'save-nudge';
-    div.innerHTML = `<span>💡 Erzähl mir kurz ein paar Dinge über dich — dann antworte ich dir viel genauer. Inkl. kostenlosem Zugang.</span>
-      <button onclick="startGateOnboarding()">Jetzt freischalten →</button>
+    div.innerHTML = `<span>💡 Mach dir deinen kostenlosen Zugang — dann berate ich dich persönlich auf deine Situation.</span>
+      <button onclick="openAccountModal(false)">Kostenlos freischalten →</button>
       <button class="nudge-x" onclick="document.getElementById('save-nudge').remove()">×</button>`;
     c.appendChild(div);
     c.scrollTop = c.scrollHeight;
   }
 
-  // Nach den 3 Gratis-Fragen: erst die Fragen zur Person (Onboarding), dann zuletzt der Zugang.
-  function startGateOnboarding() {
-    gateMode = true;
+  // Nach erfolgreichem Zugang: kurz ein paar Fragen zur Person, damit die Antworten persönlich werden.
+  function startPostSignupOnboarding() {
+    postSignup = true;
     currentStep = 1;
     const n = document.getElementById('save-nudge'); if (n) n.remove();
-    // Hero auf das Personalisierungs-Argument umstellen
     const em = document.getElementById('ob-emoji'); if (em) em.textContent = '🎯';
-    const t = document.getElementById('ob-title'); if (t) t.textContent = 'Jetzt wird es persönlich.';
-    const s = document.getElementById('ob-sub'); if (s) s.textContent = 'Damit ich dir viel genauer helfen kann, beantworte kurz ein paar Fragen über dich — danach schaltest du mit deinem kostenlosen Zugang unbegrenzt weiter frei.';
+    const t = document.getElementById('ob-title'); if (t) t.textContent = 'Geschafft! Jetzt wird es persönlich.';
+    const s = document.getElementById('ob-sub'); if (s) s.textContent = 'Beantworte kurz ein paar Fragen über dich — dann antworte ich dir genau auf deine Situation. Du kannst auch direkt loslegen.';
     // Schritte zurücksetzen
     document.querySelectorAll('.step').forEach(st => st.classList.remove('active'));
     document.getElementById('step-1').classList.add('active');
-    const fb = document.getElementById('next-8'); if (fb) fb.textContent = 'Kostenlos weiter →';
+    const fb = document.getElementById('next-8'); if (fb) fb.textContent = 'Los geht’s →';
     renderStepIndicator();
+    // „Überspringen"-Link einblenden, damit niemand feststeckt (Zugang ist ja schon da)
+    let skip = document.getElementById('ob-skip');
+    if (!skip) {
+      skip = document.createElement('div');
+      skip.id = 'ob-skip';
+      skip.style.cssText = 'text-align:center;margin-top:14px';
+      skip.innerHTML = '<a href="#" onclick="event.preventDefault();startChat()" style="color:var(--text-muted);font-size:14px;text-decoration:underline">Überspringen und direkt chatten</a>';
+      document.querySelector('.form-card')?.appendChild(skip);
+    }
+    skip.style.display = 'block';
     // Screen wechseln: Chat → Onboarding
     document.getElementById('screen-chat').classList.remove('active');
     document.getElementById('screen-profile').classList.remove('active');
@@ -1414,15 +1453,11 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
     window.scrollTo(0, 0);
   }
 
-  // Letzter Onboarding-Button
+  // Letzter Onboarding-Button → in den Chat (gilt für Erst-Onboarding und Nach-Zugang-Onboarding)
   function finishOnboarding() {
-    if (gateMode) {
-      // Profil ist erfasst → als Gast speichern, dann als letzten Schritt den Zugang machen.
-      saveState();
-      openAccountModal(true);
-    } else {
-      startChat();
-    }
+    const skip = document.getElementById('ob-skip'); if (skip) skip.style.display = 'none';
+    postSignup = false;
+    startChat();
   }
 
   function openAccountModal(hardGate) {
@@ -1469,11 +1504,8 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
       const b = document.getElementById('user-badge');
       if (b) b.textContent = (email.split('@')[0]) + '  ·  ⏰ Free-Trial · 7 Tage';
       const n = document.getElementById('save-nudge'); if (n) n.remove();
-      // Kam aus dem Gate-Onboarding? → zurück in den Chat, jetzt mit erfasstem Profil.
-      if (gateMode) {
-        gateMode = false;
-        startChat();
-      }
+      // Zugang ist da → jetzt kurz die Fragen zur Person, dann zurück in den Chat.
+      startPostSignupOnboarding();
     } catch (err) {
       errEl.textContent = 'Fehler: ' + err.message;
       errEl.className = 'acct-err show';
@@ -1576,12 +1608,12 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
   Object.assign(window, {
     renderStepIndicator, selectOption, toggleConcern,
     setChildrenCount, showChildCount, hideChildCount, nextStep, prevStep, startChat, openEditProfile, resetApp,
-    sendMessage, handleKey, autoResize,
+    sendMessage, askExample, handleKey, autoResize,
     loadSuggestions, addMessage, escapeHtml, addTyping, removeTyping,
     buildSystemPrompt, callAnthropic, saveState, restoreState, renderChatFromSaved,
     openProfilePage, closeProfilePage, openEditProfileFromPage, cancelSubscription,
     openAccountModal, closeAccountModal, convertAnonToAccount,
-    startGateOnboarding, finishOnboarding
+    startPostSignupOnboarding, finishOnboarding
   });
 })();
 </script>
