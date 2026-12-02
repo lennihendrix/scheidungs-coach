@@ -705,6 +705,8 @@
   }).catch(() => {});
 
   // ── AUTH GUARD ──
+  // Direkt-Frage (?q=) JETZT abfangen — der Auth-Guard säubert gleich die URL (replaceState).
+  const pendingQ = (new URLSearchParams(location.search).get('q') || '').trim();
   let { data: { session } } = await sbClient.auth.getSession();
   const wantsStart = new URLSearchParams(location.search).get('start') === '1';
   // Sofort-Start: ohne Session + ?start=1 → anonymer Login, direkt in die App
@@ -953,11 +955,10 @@
 
   // ── INIT: try to restore saved state ──
   const restored = await restoreState();
-  // Direkt-Frage von der Landing (?q=...): Onboarding überspringen, Frage sofort abfeuern
-  const directQ = (new URLSearchParams(location.search).get('q') || '').trim();
+  // Direkt-Frage von der Landing (?q=...): Onboarding überspringen, Frage sofort abfeuern.
+  // (oben im Auth-Guard abgefangen, da die URL dort bereits gesäubert wird)
+  const directQ = pendingQ;
   if (directQ) {
-    // URL säubern, damit ein Reload die Frage nicht erneut abfeuert
-    try { history.replaceState({}, '', location.pathname); } catch (e) {}
     if (!restored) {
       // Noch kein Chat: direkt ins Chat-Fenster, ohne Onboarding
       startChat();
