@@ -426,10 +426,11 @@
   .q-card { background: var(--bg); border: 1px solid var(--border); border-radius: 16px; padding: 22px; }
   .q-card h3 { font-size: 15px; font-weight: 800; color: var(--text); margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
   .q-card ul { list-style: none; padding: 0; margin: 0; }
-  .q-card li { font-size: 14px; color: #374151; line-height: 1.4; padding: 8px 4px 8px 20px; position: relative; border-top: 1px solid var(--border); cursor: pointer; border-radius: 8px; transition: background .12s, color .12s; }
+  .q-card li { font-size: 14px; color: #374151; line-height: 1.4; padding: 10px 30px 10px 20px; position: relative; border-top: 1px solid var(--border); cursor: pointer; border-radius: 8px; transition: background .12s, color .12s;
+    background-repeat: no-repeat; background-position: right 9px center; background-size: 7px 11px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12' viewBox='0 0 8 12'%3E%3Cpath d='M1 1l5 5-5 5' fill='none' stroke='%235B6EE8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   .q-card li:first-child { border-top: none; }
-  .q-card li:hover { background: rgba(91,110,232,0.08); color: var(--brand); }
-  .q-card li:hover::after { content: '"  →'; }
+  .q-card li:hover { background-color: rgba(91,110,232,0.10); color: var(--brand); }
   .q-card li::before { content: '„'; position: absolute; left: 2px; color: var(--brand); font-weight: 800; font-size: 18px; line-height: 1.1; }
   .q-card li::after { content: '"'; color: var(--brand); font-weight: 800; }
   .questions-cta { text-align: center; margin-top: 44px; }
@@ -439,9 +440,9 @@
 </style>
 <section class="questions" id="fragen">
   <div class="questions-inner">
-    <div class="section-eyebrow">Egal welche Frage</div>
-    <h2 class="section-title">Rechtlich, finanziell, emotional — eine Anlaufstelle.</h2>
-    <p class="section-sub">Das sind echte Fragen, die Menschen in Trennung stellen. Der Scheidungsmentor beantwortet sie alle — zu jeder Tages- und Nachtzeit.</p>
+    <div class="section-eyebrow">👇 Tippe eine Frage an — probier's aus</div>
+    <h2 class="section-title">Klick auf eine Frage — und du bekommst sofort eine Antwort.</h2>
+    <p class="section-sub">Das sind echte Fragen aus einer Trennung. Tippe einfach drauf: Der Scheidungsmentor beantwortet sie dir direkt im Chat — kostenlos, ohne Anmeldung, zu jeder Tages- und Nachtzeit.</p>
     <div class="q-grid">
 
       <div class="q-card">
