@@ -33,6 +33,8 @@
   .btn-sm { font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--white); cursor: pointer; }
   .btn-up { color: #059669; border-color: #A7F3D0; }
   .btn-up:hover { background: #ECFDF5; }
+  .badge-up { border: none; cursor: pointer; font-family: inherit; transition: filter .12s, box-shadow .12s; }
+  .badge-up:hover { filter: brightness(0.95); box-shadow: 0 0 0 2px rgba(5,150,105,0.25); }
   .btn-del { color: #DC2626; border-color: #FECACA; }
   .btn-del:hover { background: #FEE2E2; }
   .btn-sm:disabled { opacity: .5; cursor: default; }
@@ -167,18 +169,22 @@
     tbody.innerHTML = users.map(u => {
       const label = u.is_anonymous ? '<span style="color:#6B7280">👤 Gast <span style="font-size:11px">(ohne Konto)</span></span>' : (u.email || '–');
       const onb = u.onboarded ? '<span style="color:#059669;font-weight:700">✓</span>' : '<span style="color:#9CA3AF">–</span>';
+      const mLabel = ({active:'Aktiv',trial:'Trial',expired:'Abgelaufen',canceled:'Gekündigt',past_due:'Zahlung offen'})[u.membership]||u.membership;
+      // Plan + Upgrade in EINEM Element: klickbare Badge mit Upgrade-Icon (außer Gäste & bereits Aktive)
+      const memberCell = (!u.is_anonymous && u.membership !== 'active')
+        ? `<button class="badge ${u.membership} badge-up" title="Auf Aktiv upgraden" onclick="upgrade('${u.id}','${(u.email||'').replace(/'/g,'')}')">⬆ ${mLabel}</button>`
+        : `<span class="badge ${u.membership}">${mLabel}</span>`;
       return `
       <tr data-id="${u.id}">
         <td class="email" title="${u.email || 'Gast ' + u.id.slice(0,8)}">${label}</td>
         <td style="text-align:center">${onb}</td>
         <td>${fmtDate(u.created_at)}</td>
-        <td><span class="badge ${u.membership}">${({active:'Aktiv',trial:'Trial',expired:'Abgelaufen',canceled:'Gekündigt',past_due:'Zahlung offen'})[u.membership]||u.membership}</span></td>
+        <td>${memberCell}</td>
         <td class="num-cell">${u.msgTotal}</td>
         <td class="num-cell">${u.msg7d}</td>
         <td class="num-cell">${u.msg24h}</td>
         <td>
           <div class="actions">
-            ${u.is_anonymous ? '' : `<button class="btn-sm btn-up" ${u.membership==='active'?'disabled':''} onclick="upgrade('${u.id}','${(u.email||'').replace(/'/g,'')}')">⬆ Upgrade</button>`}
             <button class="btn-sm btn-del" onclick="del('${u.id}','${(u.email||'Gast').replace(/'/g,'')}')">🗑 Löschen</button>
           </div>
         </td>
