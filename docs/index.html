@@ -658,11 +658,12 @@
     <p id="acct-sub">Hinterlege E-Mail und Passwort, damit dein Verlauf erhalten bleibt und du jederzeit zurückkommst. Dauert 20 Sekunden.</p>
     <div class="acct-err" id="acct-err"></div>
     <form id="acct-form" onsubmit="convertAnonToAccount(event)">
-      <div class="acct-field"><input id="acct-email" type="email" placeholder="du@beispiel.de" required autocomplete="email"></div>
+      <div class="acct-field"><input id="acct-email" type="email" placeholder="deine@email.de" required autocomplete="email"></div>
+      <div style="font-size:12.5px;color:var(--text-muted);margin:-4px 2px 10px;line-height:1.4">💡 Nimm am besten eine E-Mail, auf die <strong>nur du</strong> Zugriff hast — gern eine neue, die nur dir gehört.</div>
       <div class="acct-field"><input id="acct-password" type="password" placeholder="Passwort (mind. 8 Zeichen)" required minlength="8" autocomplete="new-password"></div>
-      <button class="acct-btn" id="acct-submit" type="submit">Konto sichern →</button>
+      <button class="acct-btn" id="acct-submit" type="submit">Zugang sichern →</button>
     </form>
-    <div class="acct-trust">🔒 100% anonym · Keine Datenweitergabe · Keine Kreditkarte</div>
+    <div class="acct-trust">🔒 100% anonym · Keine Datenweitergabe · Wenn ich mich melde, dann diskret — nie mit einem Wort über deine Situation.</div>
   </div>
 </div>
 
@@ -1465,12 +1466,12 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
     const ov = document.getElementById('acct-overlay');
     const closeBtn = document.getElementById('acct-close-btn');
     if (hardGate) {
-      document.getElementById('acct-title').textContent = 'Fast geschafft — dein kostenloser Zugang';
-      document.getElementById('acct-sub').textContent = 'Nur noch E-Mail + Passwort, dann antworte ich dir ab jetzt persönlich auf deine Situation — unbegrenzt und dein kompletter Verlauf bleibt erhalten.';
+      document.getElementById('acct-title').textContent = 'Nur für dich — dein privater Zugang';
+      document.getElementById('acct-sub').textContent = 'Damit nur DU jederzeit zu deinem Gespräch zurückkommst. Dein ganzer Verlauf bleibt erhalten, und du chattest unbegrenzt weiter — persönlich auf deine Situation.';
       closeBtn.style.display = 'none';
     } else {
-      document.getElementById('acct-title').textContent = 'Sichere dein Gespräch';
-      document.getElementById('acct-sub').textContent = 'Hinterlege E-Mail und Passwort, damit dein Verlauf erhalten bleibt und du jederzeit zurückkommst. Dauert 20 Sekunden.';
+      document.getElementById('acct-title').textContent = 'Dein privater Zugang';
+      document.getElementById('acct-sub').textContent = 'Damit nur DU jederzeit zu deinem Gespräch zurückkommst — auf jedem Gerät. Dauert 20 Sekunden.';
       closeBtn.style.display = 'block';
     }
     ov.classList.add('active');
@@ -1491,7 +1492,7 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
       if (error) {
         errEl.textContent = error.message.includes('already') ? 'Diese E-Mail ist bereits registriert. Melde dich stattdessen an.' : ('Fehler: ' + error.message);
         errEl.className = 'acct-err show';
-        btn.disabled = false; btn.textContent = 'Konto sichern →';
+        btn.disabled = false; btn.textContent = 'Zugang sichern →';
         return;
       }
       // Erfolg: Gast → echtes Konto. Google-Ads-Conversion melden.
@@ -1510,7 +1511,7 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
     } catch (err) {
       errEl.textContent = 'Fehler: ' + err.message;
       errEl.className = 'acct-err show';
-      btn.disabled = false; btn.textContent = 'Konto sichern →';
+      btn.disabled = false; btn.textContent = 'Zugang sichern →';
     }
   }
 
