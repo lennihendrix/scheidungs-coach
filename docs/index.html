@@ -666,6 +666,18 @@
   </div>
 </div>
 
+<!-- EXIT-INTENT POPUP (Gast verlässt die Seite) -->
+<div class="acct-overlay" id="exit-overlay">
+  <div class="acct-card" style="text-align:center">
+    <button class="acct-close" onclick="closeExitModal()">×</button>
+    <div style="font-size:40px;margin-bottom:6px">💬</div>
+    <h2 style="margin-bottom:10px">Warte — dein Gespräch geht sonst verloren.</h2>
+    <p style="margin-bottom:20px">Wenn du jetzt gehst, ist dein ganzer Verlauf weg. Sichere dir deinen kostenlosen Zugang — dann kannst du jederzeit zurückkommen und bekommst immer weiter Hilfe.</p>
+    <button class="acct-btn" onclick="exitToAccount()">Verlauf sichern — kostenlos</button>
+    <div style="margin-top:12px"><a href="#" onclick="event.preventDefault();closeExitModal()" style="color:var(--text-muted);font-size:13px;text-decoration:underline">Nein danke, ich gehe</a></div>
+  </div>
+</div>
+
 <!-- PAYWALL MODAL -->
 <div class="paywall-overlay" id="paywall-overlay">
   <div class="paywall-card">
@@ -1478,6 +1490,23 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
   }
   function closeAccountModal() { document.getElementById('acct-overlay').classList.remove('active'); }
 
+  // ── EXIT-INTENT (Gast verlässt die Seite) ──
+  let exitShown = false;
+  function maybeExitIntent(e) {
+    if (exitShown || !window.isAnon) return;
+    if (!document.getElementById('screen-chat').classList.contains('active')) return;
+    if (messages.filter(m => m.role === 'user').length < 1) return; // nur mit echtem Verlauf
+    if (document.getElementById('acct-overlay').classList.contains('active')) return;
+    if (document.getElementById('exit-overlay').classList.contains('active')) return;
+    // Maus verlässt das Fenster nach oben (Richtung Tab schließen / Adressleiste)
+    if (e.clientY > 0 || e.relatedTarget || e.toElement) return;
+    exitShown = true;
+    document.getElementById('exit-overlay').classList.add('active');
+  }
+  function closeExitModal() { document.getElementById('exit-overlay').classList.remove('active'); }
+  function exitToAccount() { closeExitModal(); openAccountModal(false); }
+  document.addEventListener('mouseout', maybeExitIntent);
+
   async function convertAnonToAccount(e) {
     e.preventDefault();
     const btn = document.getElementById('acct-submit');
@@ -1614,7 +1643,8 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
     buildSystemPrompt, callAnthropic, saveState, restoreState, renderChatFromSaved,
     openProfilePage, closeProfilePage, openEditProfileFromPage, cancelSubscription,
     openAccountModal, closeAccountModal, convertAnonToAccount,
-    startPostSignupOnboarding, finishOnboarding
+    startPostSignupOnboarding, finishOnboarding,
+    closeExitModal, exitToAccount
   });
 })();
 </script>
