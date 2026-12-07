@@ -964,6 +964,8 @@
   let isStreaming = false;
   let isEditing = false;
   let postSignup = false; // true = Onboarding läuft direkt NACH dem Zugang (Zugang zuerst, Fragen danach)
+  let preAccountMode = false; // true = Onboarding läuft als Lead-in VOR dem Gate (3 Fragen → Onboarding → Gate)
+  let onboardingDone = false; // true = Personalisierungs-Onboarding schon durchlaufen (nicht erneut zeigen)
 
   // ── INIT: try to restore saved state ──
   const restored = await restoreState();
@@ -1285,7 +1287,11 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
     if (window.isAnon) {
       const userMsgsSent = messages.filter(m => m.role === 'user').length;
       if (userMsgsSent >= ANON_FREE_MESSAGES) {
-        openAccountModal(true);
+        // Neuer Flow: nach 3 Fragen erst personalisieren (Onboarding), Gate als letzter Schritt.
+        // Wenn das Onboarding schon durch ist, direkt zum Gate.
+        const hasProfile = profile && profile.gender;
+        if (onboardingDone || hasProfile) { openAccountModal(true); }
+        else { startPreAccountOnboarding(); }
         return;
       }
     }
@@ -1391,7 +1397,7 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
   function autoResize(el) { el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,120)+'px'; }
 
   function resetApp() {
-    profile = {}; messages = []; totalMsgCount = 0; memorySummary = ''; currentStep = 1; isEditing = false; postSignup = false;
+    profile = {}; messages = []; totalMsgCount = 0; memorySummary = ''; currentStep = 1; isEditing = false; postSignup = false; preAccountMode = false; onboardingDone = false;
     const _sk = document.getElementById('ob-skip'); if (_sk) _sk.style.display = 'none';
     const _em = document.getElementById('ob-emoji'); if (_em) _em.textContent = '🤝';
     const _ot = document.getElementById('ob-title'); if (_ot) _ot.textContent = 'Du bist nicht allein.';
@@ -1429,11 +1435,30 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
     const div = document.createElement('div');
     div.className = 'save-nudge';
     div.id = 'save-nudge';
-    div.innerHTML = `<span>💡 Auch deine Situation ist individuell. Um dir wirklich passend helfen zu können, mach dir einen kostenlosen Zugang.</span>
-      <button onclick="openAccountModal(false)">Kostenlos freischalten →</button>
+    div.innerHTML = `<span>💡 Auch deine Situation ist individuell. Damit ich viel persönlicher auf dich eingehen kann, beantworte kurz ein paar Fragen über dich.</span>
+      <button onclick="startPreAccountOnboarding()">Jetzt personalisieren →</button>
       <button class="nudge-x" onclick="document.getElementById('save-nudge').remove()">×</button>`;
     c.appendChild(div);
     c.scrollTop = c.scrollHeight;
+  }
+
+  // Neuer Flow: nach 3 Fragen erst personalisieren, Gate als letzter Schritt.
+  function startPreAccountOnboarding() {
+    preAccountMode = true;
+    currentStep = 1;
+    const n = document.getElementById('save-nudge'); if (n) n.remove();
+    const em = document.getElementById('ob-emoji'); if (em) em.textContent = '🎯';
+    const t = document.getElementById('ob-title'); if (t) t.textContent = 'Jetzt wird es persönlich.';
+    const s = document.getElementById('ob-sub'); if (s) s.textContent = 'Damit ich viel individueller und persönlicher auf deine Situation eingehen kann, beantworte kurz ein paar Fragen über dich.';
+    document.querySelectorAll('.step').forEach(st => st.classList.remove('active'));
+    document.getElementById('step-1').classList.add('active');
+    const fb = document.getElementById('next-8'); if (fb) fb.textContent = 'Fertig — Zugang sichern →';
+    const sk = document.getElementById('ob-skip'); if (sk) sk.style.display = 'none'; // kein Überspringen: Gate ist der Abschluss
+    renderStepIndicator();
+    document.getElementById('screen-chat').classList.remove('active');
+    document.getElementById('screen-profile').classList.remove('active');
+    document.getElementById('screen-onboarding').classList.add('active');
+    window.scrollTo(0, 0);
   }
 
   // Nach erfolgreichem Zugang: kurz ein paar Fragen zur Person, damit die Antworten persönlich werden.
@@ -1469,6 +1494,13 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
   // Letzter Onboarding-Button → in den Chat (gilt für Erst-Onboarding und Nach-Zugang-Onboarding)
   function finishOnboarding() {
     const skip = document.getElementById('ob-skip'); if (skip) skip.style.display = 'none';
+    if (preAccountMode) {
+      // Onboarding vor dem Zugang abgeschlossen → Gate ist jetzt der letzte Schritt.
+      onboardingDone = true;
+      saveState();            // Profil im anonymen Verlauf sichern, falls der Gast abbricht
+      openAccountModal(true);
+      return;
+    }
     postSignup = false;
     startChat();
   }
@@ -1476,7 +1508,11 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
   function openAccountModal(hardGate) {
     const ov = document.getElementById('acct-overlay');
     const closeBtn = document.getElementById('acct-close-btn');
-    if (hardGate) {
+    if (preAccountMode) {
+      document.getElementById('acct-title').textContent = 'Fast geschafft — deine persönliche Beratung.';
+      document.getElementById('acct-sub').textContent = 'Deine Angaben sind bereit. Mit deinem kostenlosen Zugang gehe ich ab jetzt genau auf deine Situation ein — dein ganzer Verlauf bleibt erhalten und du chattest unbegrenzt weiter.';
+      closeBtn.style.display = 'block';
+    } else if (hardGate) {
       document.getElementById('acct-title').textContent = 'Auch deine Situation ist individuell.';
       document.getElementById('acct-sub').textContent = 'Mit deinem kostenlosen Zugang kann ich wirklich passend auf dich eingehen — dein ganzer Verlauf bleibt erhalten, und du chattest unbegrenzt weiter.';
       closeBtn.style.display = 'block';
@@ -1488,7 +1524,16 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
     ov.classList.add('active');
     setTimeout(() => document.getElementById('acct-email').focus(), 100);
   }
-  function closeAccountModal() { document.getElementById('acct-overlay').classList.remove('active'); }
+  function closeAccountModal() {
+    document.getElementById('acct-overlay').classList.remove('active');
+    // Pre-Account: Gast bricht am Gate ab → zurück in den Chat mit bisherigem Verlauf.
+    // onboardingDone bleibt true, damit der nächste Sende-Versuch direkt das Gate zeigt (kein erneutes Onboarding).
+    if (preAccountMode && window.isAnon) {
+      preAccountMode = false;
+      document.getElementById('screen-onboarding').classList.remove('active');
+      document.getElementById('screen-chat').classList.add('active');
+    }
+  }
 
   // ── EXIT-INTENT (Gast verlässt die Seite) ──
   let exitShown = false;
@@ -1534,8 +1579,14 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
       const b = document.getElementById('user-badge');
       if (b) b.textContent = (email.split('@')[0]) + '  ·  ⏰ Free-Trial · 7 Tage';
       const n = document.getElementById('save-nudge'); if (n) n.remove();
-      // Zugang ist da → jetzt kurz die Fragen zur Person, dann zurück in den Chat.
-      startPostSignupOnboarding();
+      if (onboardingDone || preAccountMode) {
+        // Profil wurde schon vor dem Zugang erfasst → direkt in den Chat.
+        preAccountMode = false;
+        startChat();
+      } else {
+        // Zugang kam ohne Onboarding (z.B. Header/Exit) → jetzt kurz die Fragen zur Person.
+        startPostSignupOnboarding();
+      }
     } catch (err) {
       errEl.textContent = 'Fehler: ' + err.message;
       errEl.className = 'acct-err show';
@@ -1643,7 +1694,7 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
     buildSystemPrompt, callAnthropic, saveState, restoreState, renderChatFromSaved,
     openProfilePage, closeProfilePage, openEditProfileFromPage, cancelSubscription,
     openAccountModal, closeAccountModal, convertAnonToAccount,
-    startPostSignupOnboarding, finishOnboarding,
+    startPostSignupOnboarding, startPreAccountOnboarding, finishOnboarding,
     closeExitModal, exitToAccount
   });
 })();
