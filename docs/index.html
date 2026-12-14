@@ -77,6 +77,8 @@
   .acct-btn:hover { background: var(--brand-dark); }
   .acct-btn:disabled { opacity: .6; cursor: default; }
   .acct-trust { text-align: center; font-size: 12px; color: var(--text-muted); margin-top: 12px; }
+  .survey-opt { width: 100%; text-align: left; padding: 13px 15px; background: #fff; color: var(--text); border: 2px solid var(--border); border-radius: 12px; font-size: 14.5px; font-family: inherit; cursor: pointer; line-height: 1.35; transition: border-color .15s, background .15s; }
+  .survey-opt:hover { border-color: var(--brand); background: #F7F8FE; }
   .acct-err { background: #FEF2F2; color: #B91C1C; border: 1px solid #FCA5A5; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px; display: none; }
   .acct-err.show { display: block; }
 
@@ -675,6 +677,31 @@
     <p style="margin-bottom:20px">Wenn du jetzt gehst, ist dein ganzer Verlauf weg. Sichere dir deinen kostenlosen Zugang — dann kannst du jederzeit zurückkommen und bekommst immer weiter Hilfe.</p>
     <button class="acct-btn" onclick="exitToAccount()">Verlauf sichern — kostenlos</button>
     <div style="margin-top:12px"><a href="#" onclick="event.preventDefault();closeExitModal()" style="color:var(--text-muted);font-size:13px;text-decoration:underline">Nein danke, ich gehe</a></div>
+  </div>
+</div>
+
+<!-- MIKRO-UMFRAGE (Gast bricht am Gate ab) -->
+<div class="acct-overlay" id="survey-overlay">
+  <div class="acct-card">
+    <button class="acct-close" onclick="closeSurvey()">×</button>
+    <div id="survey-step-1">
+      <h2 style="margin-bottom:8px">Kurze Frage — ganz ehrlich:</h2>
+      <p id="survey-sub" style="margin-bottom:18px">Was hält dich gerade davon ab, deinen Zugang zu sichern? (1 Tap, anonym)</p>
+      <div style="display:flex;flex-direction:column;gap:9px">
+        <button class="survey-opt" onclick="logSurvey('nur_schnell')">Ich wollte nur schnell etwas fragen</button>
+        <button class="survey-opt" onclick="logSurvey('email_ungern')">Ich gebe ungern meine E-Mail an</button>
+        <button class="survey-opt" onclick="logSurvey('anonym_wichtig')">Mir ist wichtig, dass das anonym bleibt</button>
+        <button class="survey-opt" onclick="logSurvey('zu_frueh')">Ich bin mir noch nicht sicher / zu früh</button>
+        <button class="survey-opt" onclick="logSurvey('kosten')">Ich dachte, es kostet dann etwas</button>
+      </div>
+      <div style="margin-top:12px;text-align:center"><a href="#" onclick="event.preventDefault();closeSurvey()" style="color:var(--text-muted);font-size:13px;text-decoration:underline">Überspringen</a></div>
+    </div>
+    <div id="survey-step-2" style="display:none;text-align:center;padding:14px 0">
+      <div style="font-size:38px;margin-bottom:8px">🙏</div>
+      <h2 style="margin-bottom:8px">Danke dir.</h2>
+      <p>Das hilft mir sehr. Du kannst einfach weiter chatten.</p>
+      <button class="acct-btn" style="margin-top:16px" onclick="closeSurvey()">Zurück zum Gespräch</button>
+    </div>
   </div>
 </div>
 
@@ -1532,8 +1559,30 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
       preAccountMode = false;
       document.getElementById('screen-onboarding').classList.remove('active');
       document.getElementById('screen-chat').classList.add('active');
+      // Mikro-Umfrage: Warum hat der Gast am Gate abgebrochen? (1 Tap, anonym)
+      if (!surveyShown) {
+        surveyShown = true;
+        setTimeout(() => {
+          document.getElementById('survey-step-1').style.display = 'block';
+          document.getElementById('survey-step-2').style.display = 'none';
+          document.getElementById('survey-overlay').classList.add('active');
+        }, 350);
+      }
     }
   }
+
+  // ── MIKRO-UMFRAGE (Gate-Abbruch) ──
+  let surveyShown = false;
+  async function logSurvey(reason) {
+    try {
+      let uid = null;
+      try { const { data } = await sbClient.auth.getUser(); uid = data?.user?.id || null; } catch (_) {}
+      await sbClient.from('survey_responses').insert({ user_id: uid, reason, context: 'gate_abandon' });
+    } catch (_) { /* Umfrage darf den Nutzer nie stören */ }
+    document.getElementById('survey-step-1').style.display = 'none';
+    document.getElementById('survey-step-2').style.display = 'block';
+  }
+  function closeSurvey() { document.getElementById('survey-overlay').classList.remove('active'); }
 
   // ── EXIT-INTENT (Gast verlässt die Seite) ──
   let exitShown = false;
@@ -1695,7 +1744,7 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
     openProfilePage, closeProfilePage, openEditProfileFromPage, cancelSubscription,
     openAccountModal, closeAccountModal, convertAnonToAccount,
     startPostSignupOnboarding, startPreAccountOnboarding, finishOnboarding,
-    closeExitModal, exitToAccount
+    closeExitModal, exitToAccount, logSurvey, closeSurvey
   });
 })();
 </script>
