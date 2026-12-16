@@ -79,6 +79,11 @@
   .acct-trust { text-align: center; font-size: 12px; color: var(--text-muted); margin-top: 12px; }
   .survey-opt { width: 100%; text-align: left; padding: 13px 15px; background: #fff; color: var(--text); border: 2px solid var(--border); border-radius: 12px; font-size: 14.5px; font-family: inherit; cursor: pointer; line-height: 1.35; transition: border-color .15s, background .15s; }
   .survey-opt:hover { border-color: var(--brand); background: #F7F8FE; }
+  .chat-survey { background: var(--brand-light); border: 1px solid rgba(91,110,232,0.25); border-radius: 14px; padding: 14px 16px; margin: 8px auto; max-width: 480px; }
+  .chat-survey .cs-q { font-size: 14px; color: var(--text); line-height: 1.45; margin: 0 0 10px; }
+  .chat-survey .cs-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chat-survey .cs-chip { background: #fff; border: 1.5px solid var(--border); border-radius: 20px; padding: 8px 13px; font-size: 13.5px; font-family: inherit; color: var(--text); cursor: pointer; text-align: left; }
+  .chat-survey .cs-chip:hover { border-color: var(--brand); }
   .acct-err { background: #FEF2F2; color: #B91C1C; border: 1px solid #FCA5A5; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px; display: none; }
   .acct-err.show { display: block; }
 
@@ -665,6 +670,7 @@
       <button class="acct-btn" id="acct-submit" type="submit">Kostenlosen Zugang sichern!</button>
     </form>
     <div class="acct-trust">🔒 100% anonym · Keine Datenweitergabe · Keine Kreditkarte</div>
+    <div style="text-align:center;margin-top:10px"><a href="#" onclick="event.preventDefault();surveyFromGate()" style="color:var(--text-muted);font-size:13px;text-decoration:underline">Noch nicht? Sag mir kurz, warum</a></div>
   </div>
 </div>
 
@@ -1411,6 +1417,7 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
       loadSuggestions();
       maybeSummarize();
       maybeShowSaveNudge();
+      maybeShowChatSurvey();
     } catch(e) {
       removeTyping();
       addMessage('assistant', `Fehler: ${e.message}`);
@@ -1467,6 +1474,36 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
       <button class="nudge-x" onclick="document.getElementById('save-nudge').remove()">×</button>`;
     c.appendChild(div);
     c.scrollTop = c.scrollHeight;
+  }
+
+  // ── CHAT-UMFRAGE nach der 2. Antwort (Lernphase: Warum kein Zugang?) ──
+  function maybeShowChatSurvey() {
+    if (!window.isAnon) return;
+    if (messages.filter(m => m.role === 'user').length !== 2) return;
+    try { if (localStorage.getItem('sm_chat_survey_done')) return; localStorage.setItem('sm_chat_survey_done', '1'); } catch (_) {}
+    const c = document.getElementById('chat-messages');
+    const div = document.createElement('div');
+    div.className = 'chat-survey';
+    div.id = 'chat-survey';
+    div.innerHTML = `<p class="cs-q">Kurze ehrliche Frage, das hilft mir sehr: Würdest du dir hier einen kostenlosen Zugang mit E-Mail anlegen?</p>
+      <div class="cs-opts" id="cs-step1">
+        <button class="cs-chip" onclick="chatSurvey('wuerde_ja')">Ja, klar</button>
+        <button class="cs-chip" onclick="document.getElementById('cs-step1').style.display='none';document.getElementById('cs-step2').style.display='flex'">Eher nicht, weil …</button>
+      </div>
+      <div class="cs-opts" id="cs-step2" style="display:none">
+        <button class="cs-chip" onclick="chatSurvey('nur_schnell')">Ich wollte nur schnell etwas fragen</button>
+        <button class="cs-chip" onclick="chatSurvey('email_ungern')">Ich gebe ungern meine E-Mail an</button>
+        <button class="cs-chip" onclick="chatSurvey('anonym_wichtig')">Mir ist wichtig, dass das anonym bleibt</button>
+        <button class="cs-chip" onclick="chatSurvey('zu_frueh')">Ich bin mir noch nicht sicher / zu früh</button>
+        <button class="cs-chip" onclick="chatSurvey('kosten')">Ich dachte, es kostet dann etwas</button>
+      </div>`;
+    c.appendChild(div);
+    c.scrollTop = c.scrollHeight;
+  }
+  async function chatSurvey(reason) {
+    const box = document.getElementById('chat-survey');
+    if (box) box.innerHTML = '<p class="cs-q">Danke dir 🙏 Das hilft mir sehr. Frag einfach weiter.</p>';
+    await sendSurvey(reason, 'chat_q2');
   }
 
   // Neuer Flow: nach 3 Fragen erst personalisieren, Gate als letzter Schritt.
@@ -1573,12 +1610,25 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
 
   // ── MIKRO-UMFRAGE (Gate-Abbruch) ──
   let surveyShown = false;
-  async function logSurvey(reason) {
+  let surveyCtx = 'gate_abandon';
+  async function sendSurvey(reason, context) {
     try {
       let uid = null;
       try { const { data } = await sbClient.auth.getUser(); uid = data?.user?.id || null; } catch (_) {}
-      await sbClient.from('survey_responses').insert({ user_id: uid, reason, context: 'gate_abandon' });
+      await sbClient.from('survey_responses').insert({ user_id: uid, reason, context });
     } catch (_) { /* Umfrage darf den Nutzer nie stören */ }
+  }
+  // Gate-Link „Noch nicht? Sag mir kurz, warum" – sichtbar für alle Gate-Besucher
+  function surveyFromGate() {
+    surveyShown = true;            // verhindert die automatische Abbruch-Umfrage
+    closeAccountModal();
+    surveyCtx = 'gate_visible';
+    document.getElementById('survey-step-1').style.display = 'block';
+    document.getElementById('survey-step-2').style.display = 'none';
+    document.getElementById('survey-overlay').classList.add('active');
+  }
+  async function logSurvey(reason) {
+    sendSurvey(reason, surveyCtx);
     document.getElementById('survey-step-1').style.display = 'none';
     document.getElementById('survey-step-2').style.display = 'block';
   }
@@ -1744,7 +1794,7 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
     openProfilePage, closeProfilePage, openEditProfileFromPage, cancelSubscription,
     openAccountModal, closeAccountModal, convertAnonToAccount,
     startPostSignupOnboarding, startPreAccountOnboarding, finishOnboarding,
-    closeExitModal, exitToAccount, logSurvey, closeSurvey
+    closeExitModal, exitToAccount, logSurvey, closeSurvey, surveyFromGate, chatSurvey
   });
 })();
 </script>
