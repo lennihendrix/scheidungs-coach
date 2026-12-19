@@ -1425,7 +1425,7 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
       loadSuggestions();
       maybeSummarize();
       maybeShowSaveNudge();
-      maybeShowChatSurvey();
+      // maybeShowChatSurvey(); // deaktiviert 19.12.: Frage nach 2. Antwort raus (moeglicher Stoerfaktor vor dem Gate)
     } catch(e) {
       removeTyping();
       addMessage('assistant', `Fehler: ${e.message}`);
