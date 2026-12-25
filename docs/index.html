@@ -669,7 +669,7 @@
       <div class="acct-field"><input id="acct-password" type="password" placeholder="Passwort (mind. 8 Zeichen)" required minlength="8" autocomplete="new-password"></div>
       <button class="acct-btn" id="acct-submit" type="submit">Kostenlosen Zugang sichern!</button>
     </form>
-    <div class="acct-trust">🔒 100% anonym · Keine Datenweitergabe · Keine Kreditkarte</div>
+    <div class="acct-trust">7 Tage kostenlos, endet automatisch, keine Kreditkarte.<br>🔒 Deine E-Mail nutzen wir nur für deinen Login und dein Konto.</div>
     <div style="text-align:center;margin-top:10px"><a href="#" onclick="event.preventDefault();surveyFromGate()" style="color:var(--text-muted);font-size:13px;text-decoration:underline">Noch nicht? Sag mir kurz, warum</a></div>
   </div>
 </div>
@@ -1577,6 +1577,26 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
     startChat();
   }
 
+  // ── GATE-MESSUNG: nur Ereignis + Fehlercode, niemals eingegebene Inhalte ──
+  let gateInputLogged = false;
+  async function logGate(event, detail) {
+    if (!window.isAnon) return;
+    try {
+      const { data: { session } } = await sbClient.auth.getSession();
+      if (!session) return;
+      await sbClient.from('gate_events').insert({ user_id: session.user.id, event, detail: detail || null });
+    } catch (_) { /* Messung darf den Nutzer nie stören */ }
+  }
+  document.getElementById('acct-form').addEventListener('input', () => {
+    if (gateInputLogged) return;
+    gateInputLogged = true;
+    logGate('input_start');
+  });
+  // Browser-Validierung (z.B. Passwort zu kurz) – nur welches Feld, nicht der Inhalt
+  document.getElementById('acct-form').addEventListener('invalid', (e) => {
+    logGate('invalid', e.target.id === 'acct-email' ? 'email' : 'password');
+  }, true);
+
   function openAccountModal(hardGate) {
     const ov = document.getElementById('acct-overlay');
     const closeBtn = document.getElementById('acct-close-btn');
@@ -1594,6 +1614,8 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
       closeBtn.style.display = 'block';
     }
     ov.classList.add('active');
+    gateInputLogged = false;
+    logGate('open', preAccountMode ? 'onboarding' : hardGate ? 'limit' : 'freiwillig');
     setTimeout(() => document.getElementById('acct-email').focus(), 100);
   }
   function closeAccountModal() {
@@ -1670,6 +1692,7 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
     try {
       const { error } = await sbClient.auth.updateUser({ email, password: pw });
       if (error) {
+        logGate('submit_error', error.code || String(error.status || 'unbekannt'));
         errEl.textContent = error.message.includes('already') ? 'Diese E-Mail ist bereits registriert. Melde dich stattdessen an.' : ('Fehler: ' + error.message);
         errEl.className = 'acct-err show';
         btn.disabled = false; btn.textContent = 'Kostenlosen Zugang sichern!';
@@ -1695,6 +1718,7 @@ Gib NUR die 5 Fragen aus, eine pro Zeile, ohne Nummerierung oder Erklärungen.`}
         startPostSignupOnboarding();
       }
     } catch (err) {
+      logGate('submit_error', 'exception');
       errEl.textContent = 'Fehler: ' + err.message;
       errEl.className = 'acct-err show';
       btn.disabled = false; btn.textContent = 'Kostenlosen Zugang sichern!';
